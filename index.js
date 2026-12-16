@@ -279,6 +279,72 @@ app.get('/style.css', async function (req, res) {
   res.end(body)
 })
 
+app.get('/tv.css', async function (req, res) {
+  if (!(await protect(req, res))) return
+
+  session.requestlog('tv.css', req, true)
+
+  var body = await session.getCSS('tv.css')
+
+  if (!body) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+    res.end('tv.css not found')
+    return
+  }
+
+  res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' })
+  res.end(body)
+})
+
+app.get('/tv.js', async function (req, res) {
+  if (!(await protect(req, res))) return
+
+  session.requestlog('tv.js', req, true)
+
+  var body = await session.getTVNavigationJS()
+
+  if (!body) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+    res.end('tv.js not found')
+    return
+  }
+
+  res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
+  res.end(body)
+})
+
+app.get('/tv-player.css', async function (req, res) {
+  if (!(await protect(req, res))) return
+
+  session.requestlog('tv-player.css', req, true)
+  var body = await session.getCSS('tv-player.css')
+
+  if (!body) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+    res.end('tv-player.css not found')
+    return
+  }
+
+  res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' })
+  res.end(body)
+})
+
+app.get('/tv-player.js', async function (req, res) {
+  if (!(await protect(req, res))) return
+
+  session.requestlog('tv-player.js', req, true)
+  var body = await session.getTVPlayerJS()
+
+  if (!body) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+    res.end('tv-player.js not found')
+    return
+  }
+
+  res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
+  res.end(body)
+})
+
 // Listen for clear cache requests
 app.get('/clearcache', async function(req, res) {
   if ( ! (await protect(req, res)) ) return
@@ -1625,6 +1691,8 @@ app.get('/', async function(req, res) {
 
     session.requestlog('homepage', req)
 
+    var tvMode = req.query.tv == '1'
+
     let server = (req.headers['x-forwarded-proto'] ? req.headers['x-forwarded-proto'] : 'http') + '://' + req.headers.host
     server += http_root
     let multiview_stream_url = 'http://127.0.0.1:' + session.data.multiviewPort + multiview_url_path
@@ -1741,6 +1809,9 @@ app.get('/', async function(req, res) {
     if ( req.query.inning_number ) {
       inning_number = req.query.inning_number
     }
+    if ( tvMode && inning_number != VALID_INNING_NUMBER[0] ) {
+      startFrom = VALID_START_FROM[0]
+    }
     var skip = VALID_SKIP[0]
     if ( req.query.skip ) {
       skip = req.query.skip
@@ -1771,17 +1842,19 @@ app.get('/', async function(req, res) {
 
     var body = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="Content-type" content="text/html;charset=UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no"><title>' + appname + '</title><link rel="icon" href="' + http_root + '/favicon.svg' + content_protect_a + '"><link rel="stylesheet" href="' + http_root + '/style.css' + content_protect_a + '">'
 
+    if (tvMode) body += '<link rel="stylesheet" href="' + http_root + '/tv.css' + content_protect_a + '">'
+
     body += '<script type="text/javascript">' + "\n";
 
     // Define option variables in page
-    body += 'var date="' + gameDate + '";var level="' + level + '";var org="' + org + '";var mediaType="' + mediaType + '";var resolution="' + resolution + '";var audio_track="' + audio_track + '";var captions="' + captions + '";var force_vod="' + force_vod + '";var inning_half="' + inning_half + '";var inning_number="' + inning_number + '";var skip="' + skip + '";var skip_adjust="' + skip_adjust + '";var pad="' + pad + '";var linkType="' + linkType + '";var startFrom="' + startFrom + '";var scores="' + scores + '";var controls="' + controls + '";var scan_mode="' + scan_mode + '";var content_protect="' + content_protect + '";' + "\n"
+    body += 'var date="' + gameDate + '";var level="' + level + '";var org="' + org + '";var mediaType="' + mediaType + '";var resolution="' + resolution + '";var audio_track="' + audio_track + '";var captions="' + captions + '";var force_vod="' + force_vod + '";var inning_half="' + inning_half + '";var inning_number="' + inning_number + '";var skip="' + skip + '";var skip_adjust="' + skip_adjust + '";var pad="' + pad + '";var linkType="' + linkType + '";var startFrom="' + startFrom + '";var scores="' + scores + '";var controls="' + controls + '";var scan_mode="' + scan_mode + '";var content_protect="' + content_protect + '";var tvToday="' + today + '";var tvMode=' + (tvMode ? 'true' : 'false') + ';' + "\n"
 
     // Disclosure state helper functions
     body += 'function saveDisclosure(id, val){try{localStorage.setItem("disclosure_"+id,val)}catch(e){}try{sessionStorage.setItem("disclosure_"+id,val)}catch(e){}}' + "\n"
     body += 'function restoreDisclosure(id){try{var val=localStorage.getItem("disclosure_"+id);if(val===null){val=sessionStorage.getItem("disclosure_"+id)}if(val==="true"){var el=document.getElementById(id);if(el){el.open=true}}}catch(e){}}' + "\n"
 
     // Reload function, called after options change
-    body += 'var defaultDate="' + today + '";var curDate=new Date();var utcHours=curDate.getUTCHours();if ((utcHours >= ' + todayUTCHours + ') && (utcHours < ' + YESTERDAY_UTC_HOURS + ')){defaultDate="' + yesterday + '"}function reload(){var disclosures=document.querySelectorAll(".settingsDisclosure");for(var i=0;i<disclosures.length;i++){if(disclosures[i].id){saveDisclosure(disclosures[i].id,disclosures[i].open)}}var newurl="' + http_root + '/?";if (date != defaultDate){var urldate=date;if (date == "' + today + '"){urldate="today"}else if (date == "' + yesterday + '"){urldate="yesterday"}newurl+="date="+urldate+"&"}if (level != "' + default_level + '"){newurl+="level="+encodeURIComponent(level)+"&"}if (org != "All"){newurl+="org="+encodeURIComponent(org)+"&"}if (mediaType != "' + VALID_MEDIA_TYPES[0] + '"){newurl+="mediaType="+mediaType+"&"}if (mediaType=="Video"){if (resolution != "' + VALID_RESOLUTIONS[0] + '"){newurl+="resolution="+resolution+"&"}if (audio_track != "' + VALID_AUDIO_TRACKS[0] + '"){newurl+="audio_track="+encodeURIComponent(audio_track)+"&"}else if (resolution == "none"){newurl+="audio_track="+encodeURIComponent("' + VALID_AUDIO_TRACKS[2] + '")+"&"}if (captions != "' + VALID_CAPTIONS[0] + '"){newurl+="captions="+encodeURIComponent(captions)+"&"}if (inning_half != "' + VALID_INNING_HALF[0] + '"){newurl+="inning_half="+inning_half+"&"}if (inning_number != "' + VALID_INNING_NUMBER[0] + '"){newurl+="inning_number="+inning_number+"&"}if (skip != "' + VALID_SKIP[0] + '"){newurl+="skip="+skip+"&";if (skip_adjust != "' + DEFAULT_SKIP_ADJUST + '"){newurl+="skip_adjust="+skip_adjust+"&"}}}if (pad != "' + VALID_PAD[0] + '"){newurl+="pad="+pad+"&";}if (linkType != "' + VALID_LINK_TYPES[0] + '"){newurl+="linkType="+linkType+"&"}if (linkType=="' + VALID_LINK_TYPES[0] + '"){if (startFrom != "' + VALID_START_FROM[0] + '"){newurl+="startFrom="+startFrom+"&"}if (controls != "' + VALID_CONTROLS[0] + '"){newurl+="controls="+controls+"&"}}if (linkType=="Stream"){if (force_vod != "' + VALID_FORCE_VOD[0] + '"){newurl+="force_vod="+force_vod+"&"}}if (scores != "' + VALID_SCORES[0] + '"){newurl+="scores="+scores+"&"}if (scan_mode != "' + session.data.scan_mode + '"){newurl+="scan_mode="+scan_mode+"&"}if (content_protect != ""){newurl+="content_protect="+content_protect+"&"}window.location=newurl.substring(0,newurl.length-1)}' + "\n"
+    body += 'var defaultDate="' + today + '";var curDate=new Date();var utcHours=curDate.getUTCHours();if ((utcHours >= ' + todayUTCHours + ') && (utcHours < ' + YESTERDAY_UTC_HOURS + ')){defaultDate="' + yesterday + '"}function reload(){var disclosures=document.querySelectorAll(".settingsDisclosure");for(var i=0;i<disclosures.length;i++){if(disclosures[i].id){saveDisclosure(disclosures[i].id,disclosures[i].open)}}var newurl="' + http_root + '/?";if (date != defaultDate){var urldate=date;if (date == "' + today + '"){urldate="today"}else if (date == "' + yesterday + '"){urldate="yesterday"}newurl+="date="+urldate+"&"}if (level != "' + default_level + '"){newurl+="level="+encodeURIComponent(level)+"&"}if (org != "All"){newurl+="org="+encodeURIComponent(org)+"&"}if (mediaType != "' + VALID_MEDIA_TYPES[0] + '"){newurl+="mediaType="+mediaType+"&"}if (mediaType=="Video"){if (resolution != "' + VALID_RESOLUTIONS[0] + '"){newurl+="resolution="+resolution+"&"}if (audio_track != "' + VALID_AUDIO_TRACKS[0] + '"){newurl+="audio_track="+encodeURIComponent(audio_track)+"&"}else if (resolution == "none"){newurl+="audio_track="+encodeURIComponent("' + VALID_AUDIO_TRACKS[2] + '")+"&"}if (captions != "' + VALID_CAPTIONS[0] + '"){newurl+="captions="+encodeURIComponent(captions)+"&"}if (skip != "' + VALID_SKIP[0] + '"){newurl+="skip="+skip+"&";if (skip_adjust != "' + DEFAULT_SKIP_ADJUST + '"){newurl+="skip_adjust="+skip_adjust+"&"}}}if ((mediaType=="Video" || tvMode) && inning_half != "' + VALID_INNING_HALF[0] + '"){newurl+="inning_half="+inning_half+"&"}if ((mediaType=="Video" || tvMode) && inning_number != "' + VALID_INNING_NUMBER[0] + '"){newurl+="inning_number="+inning_number+"&"}if (pad != "' + VALID_PAD[0] + '"){newurl+="pad="+pad+"&";}if (linkType != "' + VALID_LINK_TYPES[0] + '"){newurl+="linkType="+linkType+"&"}if (linkType=="' + VALID_LINK_TYPES[0] + '"){if (startFrom != "' + VALID_START_FROM[0] + '"){newurl+="startFrom="+startFrom+"&"}if (controls != "' + VALID_CONTROLS[0] + '"){newurl+="controls="+controls+"&"}}if (linkType=="Stream"){if (force_vod != "' + VALID_FORCE_VOD[0] + '"){newurl+="force_vod="+force_vod+"&"}}if (scores != "' + VALID_SCORES[0] + '"){newurl+="scores="+scores+"&"}if (scan_mode != "' + session.data.scan_mode + '"){newurl+="scan_mode="+scan_mode+"&"}if (content_protect != ""){newurl+="content_protect="+content_protect+"&"}if(tvMode){newurl+="tv=1&"}window.location=newurl.substring(0,newurl.length-1)}' + "\n"
 
     // Ajax function for multiview and highlights
     body += 'function makeGETRequest(url, callback){var request=new XMLHttpRequest();request.onreadystatechange=function(){if (request.readyState==4 && request.status==200){callback(request.responseText)}};request.open("GET", url);request.send();}' + "\n"
@@ -1795,12 +1868,14 @@ app.get('/', async function(req, res) {
     // Adds touch capability to hover tooltips
     body += 'document.addEventListener("touchstart", function() {}, true);' + "\n"
 
-		body += '</script></head><body><h1>' + appname + '</h1>' + "\n"
+		body += '</script>'
+    if (tvMode) body += '<script src="' + http_root + '/tv.js' + content_protect_a + '"></script>'
+    body += '</head><body' + (tvMode ? ' class="tv-mode"' : '') + '><h1>' + appname + '</h1>' + "\n"
 
     if (argv.login_page) {
       body += '<p><form action="' + http_root + '/logout" method="GET"><button type="submit">Logout</button></form></p>' + "\n"
     }
-    body +=`<div class="section">`
+    body +=`<div class="section tvOptionsSection">`
     body += '<div class="menuContainer settingsContainer">'
     body += '<div class="cardMenuHeader">Options</div>'
     body += '<div class="menuContent settingsContent">'
@@ -1838,7 +1913,7 @@ app.get('/', async function(req, res) {
     }
 
     body += '<div class="settingsGroup">'
-    body += '<div class="settingRow">' + settingInfoLabel('Date', 'dateInfo') + '<div class="settingControl"><input type="date" id="gameDate" value="' + gameDate + '"/> '
+    body += '<div class="settingRow tvDateRow">' + settingInfoLabel('Date', 'dateInfo') + '<div class="settingControl tvDateControl"><input type="date" id="gameDate" value="' + gameDate + '"/> '
     for (var i = 0; i < VALID_DATES.length; i++) {
       body += '<button '
       if ( ((VALID_DATES[i] == VALID_DATES[0]) && (gameDate == today)) || ((VALID_DATES[i] == VALID_DATES[1]) && (gameDate == yesterday)) ) body += 'class="default" '
@@ -1846,7 +1921,7 @@ app.get('/', async function(req, res) {
     }
     body += '</div></div>' + "\n" + settingInfo('dateInfo') + '<div class="settingsMeta"><span>Updated ' + session.getCacheUpdatedDate(cache_name) + '</span></div>' + "\n"
 
-    body += '<div class="settingRow">' + settingInfoLabel('Score', 'scoresInfo') + '<div class="settingControl">'
+    body += '<div class="settingRow tvModeSettingRow">' + settingInfoLabel('Score', 'scoresInfo') + '<div class="settingControl">'
     for (var i = 0; i < VALID_SCORES.length; i++) {
       body += '<button '
       if ( scores == VALID_SCORES[i] ) body += 'class="default" '
@@ -1854,7 +1929,7 @@ app.get('/', async function(req, res) {
     }
     body += '</div></div>' + settingInfo('scoresInfo')
 
-    body += '<div class="settingRow">' + settingInfoLabel('Media Type', 'mediaTypeInfo') + '<div class="settingControl">'
+    body += '<div class="settingRow tvModeSettingRow">' + settingInfoLabel('Media Type', 'mediaTypeInfo') + '<div class="settingControl">'
     for (var i = 0; i < VALID_MEDIA_TYPES.length; i++) {
       body += '<button '
       if ( mediaType == VALID_MEDIA_TYPES[i] ) body += 'class="default" '
@@ -1862,8 +1937,8 @@ app.get('/', async function(req, res) {
     }
     body += '</div></div>' + "\n" + settingInfo('mediaTypeInfo')
 
-    body += '<details class="settingsDisclosure" id="moreFilters"><summary>Show more filters</summary><div class="settingsDisclosureContent">'
-    body += '<div class="settingRow">' + settingInfoLabel('Level', 'levelInfo') + '<div class="settingControl">'
+    body += '<details class="settingsDisclosure tvSettingsDisclosure" id="moreFilters"><summary>Show more filters</summary><div class="settingsDisclosureContent">'
+    body += '<div class="settingRow tvModeSettingRow">' + settingInfoLabel('Level', 'levelInfo') + '<div class="settingControl">'
     for (const [key, value] of Object.entries(levels)) {
       body += '<button '
       if ( level == key ) body += 'class="default" '
@@ -1885,17 +1960,18 @@ app.get('/', async function(req, res) {
     body += '<div class="settingsGroup">'
 
     if ( linkType == VALID_LINK_TYPES[0] ) {
-      body += '<div class="settingRow">' + settingInfoLabel('Start From', 'startFromInfo') + '<div class="settingControl">'
+      body += '<div class="settingRow tvPinnedSettingRow">' + settingInfoLabel('Start From', 'startFromInfo') + '<div class="settingControl">'
+      var clearInningForStartFrom = tvMode ? "inning_half='';inning_number='';" : ''
       for (var i = 0; i < VALID_START_FROM.length; i++) {
         body += '<button '
-        if ( startFrom == VALID_START_FROM[i] ) body += 'class="default" '
-        body += 'onclick="startFrom=\'' + VALID_START_FROM[i] + '\';reload()">' + VALID_START_FROM[i] + '</button> '
+        if ( (startFrom == VALID_START_FROM[i]) && !(tvMode && inning_number != VALID_INNING_NUMBER[0]) ) body += 'class="default" '
+        body += 'onclick="startFrom=\'' + VALID_START_FROM[i] + '\';' + clearInningForStartFrom + 'reload()">' + VALID_START_FROM[i] + '</button> '
       }
       body += '</div></div>' + settingInfo('startFromInfo')
     }
 
-    if ( mediaType == VALID_MEDIA_TYPES[0] ) {
-      body += '<div class="settingRow">' + settingInfoLabel('Inning', 'inningInfo') + '<div class="settingControl">'
+    if ( (mediaType == VALID_MEDIA_TYPES[0]) || tvMode ) {
+      body += '<div class="settingRow tvPinnedSettingRow">' + settingInfoLabel('Inning', 'inningInfo') + '<div class="settingControl">'
       body += '<select id="inning_half" onchange="inning_half=this.value;reload()">'
       for (var i = 0; i < VALID_INNING_HALF.length; i++) {
         body += '<option value="' + VALID_INNING_HALF[i] + '"'
@@ -1913,12 +1989,12 @@ app.get('/', async function(req, res) {
       }
       body += '</select>'
     }
-    if ( mediaType == VALID_MEDIA_TYPES[0] ) {
+    if ( (mediaType == VALID_MEDIA_TYPES[0]) || tvMode ) {
       body += '</div></div>' + "\n"
       body += settingInfo('inningInfo')
     }
 
-    body += '<details class="settingsDisclosure" id="moreStreamOptions"><summary>Show more stream options</summary><div class="settingsDisclosureContent">'
+    body += '<details class="settingsDisclosure tvSettingsDisclosure" id="moreStreamOptions"><summary>Show more stream options</summary><div class="settingsDisclosureContent">'
 
     body += '<div class="settingRow">' + settingInfoLabel('Link Type', 'linkTypeInfo') + '<div class="settingControl">'
     for (var i = 0; i < VALID_LINK_TYPES.length; i++) {
@@ -2042,6 +2118,7 @@ app.get('/', async function(req, res) {
     } else {
       force_vod = VALID_FORCE_VOD[0]
     }
+    let highlightLink = tvMode ? 'embed.html' : link
     var thislink = http_root + '/' + link
 
     let blackouts = {}
@@ -2150,8 +2227,8 @@ document.addEventListener("DOMContentLoaded", function () {
         setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
       } 
   </script>`
-    body +=`<div class="section">`
-    body += `<div class="cardContainer ${subscriptionCardVis}">
+    body +=`<div class="section tvGameSection">`
+    body += `<div class="cardContainer subscriptionCard ${subscriptionCardVis}">
                 <div class="cardHeader flex-between">
                   <div class="">
                     <span class="time">Subscription streams</span>
@@ -3086,7 +3163,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 body +=`</div>`
 
-body +=`<div class="section">`
+body +=`<div class="section tvChannelsSection">`
  
 
       if ( mediaType == VALID_MEDIA_TYPES[0] ) {
@@ -3249,7 +3326,7 @@ body +=`</div>`
     }
 
 body += `
-      <div class="section">`
+      <div class="section tvOtherSection">`
 
     body += '<div class="menuContainer"><div class="cardMenuHeader">Live Channel Playlist, XMLTV Guide, ICS Calendar</div><div class="menuContent channelContent">' + "\n"
     body += '<span> Allows you to generate a M3U playlist of channels, and an XML file of guide listings for those channels, to import into TV/DVR/PVR software like Tvheadend or Jellyfin. You can also subscribe to the calendar links in your preferred calendar program/service to set up event notifications. NOTE: May be helpful to specify a resolution above.</span>'
@@ -3457,6 +3534,7 @@ body += `
     body += `var pageScrollY = 0;
 
     function openModal() {
+      if (modal.style.display === "flex") return;
       pageScrollY = window.scrollY || document.documentElement.scrollTop;
       document.body.style.position = "fixed";
       document.body.style.top = "-" + pageScrollY + "px";
@@ -3503,7 +3581,7 @@ function parsehighlightsresponse(responsetext) {
             }
           }
         }
-        modaltext += "<li><a href='` + link + `?highlight_src=" + encodeURIComponent(hls_url) + "&resolution=" + resolution + captions_parameter + "` + content_protect_b + `'>" + highlights[i].headline + "</a><span class='tinytext'> (<a href='" + mp4_url + "'>MP4</a>)</span></li>";
+        modaltext += "<li><a href='` + highlightLink + `?highlight_src=" + encodeURIComponent(hls_url) + "&resolution=" + resolution + captions_parameter + "` + content_protect_b + `'>" + highlights[i].headline + "</a><span class='tinytext'> (<a href='" + mp4_url + "'>MP4</a>)</span></li>";
       }
     } else {
       modaltext += "No highlights available for this game.";
@@ -3559,7 +3637,7 @@ span.onclick = closeModal;`
             if (!highlightExists || !hls_url) {
       toast();
       return;
-    } { window.location.href = "` + link + `?highlight_src=" + encodeURIComponent(hls_url) + "&resolution=" + resolution + captions_parameter + "` + content_protect_b + `"; }
+    } { window.location.href = "` + highlightLink + `?highlight_src=" + encodeURIComponent(hls_url) + "&resolution=" + resolution + captions_parameter + "` + content_protect_b + `"; }
 
 
         }
@@ -3620,12 +3698,19 @@ app.options('*', function(req, res) {
   return
 })
 
+function addTVPlayerAssets(body, content_protect) {
+  var style = '<link rel="stylesheet" href="' + http_root + '/tv-player.css' + content_protect + '">'
+  var script = '<script src="' + http_root + '/tv-player.js' + content_protect + '"></script>'
+  return body.replace('</head>', style + '</head>').replace('</body>', script + '</body>')
+}
+
 // Listen for Video.js embed request, respond with embedded Video.js player
 // used for Game Changer and Stream Finder
 app.get('/embed-videojs.html', async function(req, res) {
   if ( ! (await protect(req, res)) ) return
 
   session.requestlog('embed-videojs.html', req)
+  let tvMode = req.query.tv == '1'
 
   let startFrom = VALID_START_FROM[0]
   if ( req.query.startFrom ) {
@@ -3713,14 +3798,17 @@ function changeTime(skipAmount) {
   player.currentTime(player.currentTime() + parseInt(skipAmount));
 }
 var skipAmounts = ['-30s', '-10s', '+10s', '+30s', '+90s', '+120s'];
-for (var i=0; i<skipAmounts.length; i++) {
-  player.getChild('ControlBar').addChild('button', {
-    controlText: skipAmounts[i],
-    className: 'vjs-visible-text',
-    clickHandler: function(event) {
-      changeTime(this.controlText());
-    }
-  });
+var controlBar = player.getChild('ControlBar');
+if (controlBar) {
+  for (var i=0; i<skipAmounts.length; i++) {
+    controlBar.addChild('button', {
+      controlText: skipAmounts[i],
+      className: 'vjs-visible-text',
+      clickHandler: function(event) {
+        changeTime(this.controlText());
+      }
+    });
+  }
 }
 player.ready(function() {
   `;
@@ -3751,6 +3839,7 @@ function myKeyPress(e) {
 <p><button onclick="goBack()">Back</button></p>
 </body>
 </html>`
+  if (tvMode) body = addTVPlayerAssets(body, content_protect)
   res.end(body)
 })
 
@@ -3760,6 +3849,7 @@ app.get('/embed.html', async function(req, res) {
   if ( ! (await protect(req, res)) ) return
 
   session.requestlog('embed.html', req)
+  let tvMode = req.query.tv == '1'
 
   let startFrom = VALID_START_FROM[0]
   if ( req.query.startFrom ) {
@@ -3808,6 +3898,7 @@ app.get('/embed.html', async function(req, res) {
   body += '<button onclick="changeTime(video.duration-10)">Latest</button> '
 
   body += '<button id="airplay">AirPlay</button></p><p>Playback rate: <input type="number" value=1.0 min=0.1 max=16.0 step=0.1 id="playback_rate" size="8" style="width: 4em" onchange="video.defaultPlaybackRate=video.playbackRate=this.value"></p><p>Audio: <button onclick="video.muted=!video.muted">Toggle Mute</button> <span id="audioSpan"></span></p><p>Controls: <button onclick="video.controls=!video.controls">Toggle Controls</button></p><p><button id="pauseButton">Pause</button></p><script>document.addEventListener("DOMContentLoaded", function() {var pauseButton = document.getElementById("pauseButton"); pauseButton.addEventListener("click", function() {if (video.paused) {video.play();} else {video.pause();}}); });</script><p><button onclick="goBack()">Back</button></p><script>var airPlay=document.getElementById("airplay");if(window.WebKitPlaybackTargetAvailabilityEvent){video.addEventListener("webkitplaybacktargetavailabilitychanged",function(event){switch(event.availability){case "available":airPlay.style.display="inline";break;default:airPlay.style.display="none"}airPlay.addEventListener("click",function(){video.webkitShowPlaybackTargetPicker()})})}else{airPlay.style.display="none"}</script></body></html>'
+  if (tvMode) body = addTVPlayerAssets(body, content_protect)
   res.end(body)
 })
 

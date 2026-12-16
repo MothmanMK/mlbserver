@@ -1556,11 +1556,9 @@ class sessionClass {
   }
 
   // new API call
-  // loginToken may be passed in by the token refresh path, which must not call
-  // getLoginToken() again while its own promise is still pending (see #123)
-  async getSession(loginToken) {
+  async getSession() {
     this.debuglog('getSession')
-    if ( !loginToken ) loginToken = await this.getLoginToken()
+    let loginToken = await this.getLoginToken()
     if ( this.deviceAuth ) return
     if ( !loginToken ) this.halt('missing loginToken')
 
@@ -1739,7 +1737,7 @@ class sessionClass {
           this.data.loginTokenExpiry = new Date(new Date().getTime() + obj.expires_in * 1000)
           if ( obj.refresh_token ) this.data.refreshToken = obj.refresh_token
           this.save_session_data()
-          await this.getSession(this.data.loginToken)
+          await this.getSession()
           return this.data.loginToken
         }
       }
@@ -3277,16 +3275,44 @@ class sessionClass {
   }
 
   // Get stylesheet from local file
-  async getCSS() {
-    this.debuglog('getCSS style.css')
+  async getCSS(fileName = 'style.css') {
+    this.debuglog('getCSS ' + fileName)
 
-    let cssPath = path.join(__dirname, 'style.css')
+    let cssPath = path.join(__dirname, fileName)
 
     if (fs.existsSync(cssPath)) {
       this.debuglog('serving local stylesheet at ' + cssPath)
       return fs.readFileSync(cssPath, 'utf8')
     } else {
       this.debuglog('failed to get stylesheet at ' + cssPath)
+      return
+    }
+  }
+
+  async getTVNavigationJS() {
+    this.debuglog('getTVNavigationJS')
+
+    let jsPath = path.join(__dirname, 'tv.js')
+
+    if (fs.existsSync(jsPath)) {
+      this.debuglog('serving local script at ' + jsPath)
+      return fs.readFileSync(jsPath, 'utf8')
+    } else {
+      this.debuglog('failed to get local script at ' + jsPath)
+      return
+    }
+  }
+
+  async getTVPlayerJS() {
+    this.debuglog('getTVPlayerJS')
+
+    let jsPath = path.join(__dirname, 'tv-player.js')
+
+    if (fs.existsSync(jsPath)) {
+      this.debuglog('serving local script at ' + jsPath)
+      return fs.readFileSync(jsPath, 'utf8')
+    } else {
+      this.debuglog('failed to get local script at ' + jsPath)
       return
     }
   }
