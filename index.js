@@ -1938,6 +1938,7 @@ app.get('/', async function(req, res) {
     body += '</div></div>' + "\n" + settingInfo('mediaTypeInfo')
 
     body += '<details class="settingsDisclosure tvSettingsDisclosure" id="moreFilters"><summary>Show more filters</summary><div class="settingsDisclosureContent">'
+    body += '<div class="settingRow tvModeSettingRow"><div class="settingLabel"><span>TV Mode</span></div><div class="settingControl"><button onclick="tvMode=' + (tvMode ? 'false' : 'true') + ';reload()">Turn ' + (tvMode ? 'Off' : 'On') + '</button></div></div>'
     body += '<div class="settingRow tvModeSettingRow">' + settingInfoLabel('Level', 'levelInfo') + '<div class="settingControl">'
     for (const [key, value] of Object.entries(levels)) {
       body += '<button '
