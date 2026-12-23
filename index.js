@@ -2119,7 +2119,7 @@ app.get('/', async function(req, res) {
     } else {
       force_vod = VALID_FORCE_VOD[0]
     }
-    let highlightLink = tvMode ? 'embed.html' : link
+    let highlightLink = tvMode ? 'embed.html?tv=1' : link
     var thislink = http_root + '/' + link
 
     let blackouts = {}
@@ -3062,7 +3062,7 @@ document.addEventListener("DOMContentLoaded", function () {
               let pitcherVis = 'is-invisible'
               if (awayPitcher || homePitcher) { pitcherVis ='' }
             body +=`
-          <div class="cardContainer ${backgroundCSS} ${gameLevelClass}" ${fav_style}>
+          <div class="cardContainer ${backgroundCSS} ${gameLevelClass}" data-game-pk="${cache_data.dates[0].games[j].gamePk}" ${fav_style}>
 
             <div class="cardHeader flex-between">
               <div class="flex-between">
@@ -3561,9 +3561,16 @@ body += `
 var modal = document.getElementById("myModal");
 var highlightsModal = document.getElementById("highlights");
 var span = document.getElementsByClassName("close")[0];
-function parsehighlightsresponse(responsetext) {
+function parsehighlightsresponse(responsetext, gamePk, gameDate) {
   try {
     var highlights = JSON.parse(responsetext);
+    var returnTo = window.location.pathname + window.location.search + window.location.hash;
+    if (tvMode) {
+      var returnToUrl = new URL(returnTo, window.location.origin);
+      returnToUrl.searchParams.set('tvHighlightGamePk', gamePk);
+      returnToUrl.searchParams.set('tvHighlightGameDate', gameDate);
+      returnTo = returnToUrl.pathname + returnToUrl.search + returnToUrl.hash;
+    }
     var modaltext = "<ul>";
     var captions_parameter = '';
     if (captions == 'disabled') {
@@ -3582,7 +3589,7 @@ function parsehighlightsresponse(responsetext) {
             }
           }
         }
-        modaltext += "<li><a href='` + highlightLink + `?highlight_src=" + encodeURIComponent(hls_url) + "&resolution=" + resolution + captions_parameter + "` + content_protect_b + `'>" + highlights[i].headline + "</a><span class='tinytext'> (<a href='" + mp4_url + "'>MP4</a>)</span></li>";
+        modaltext += "<li><a href='` + highlightLink + (tvMode ? '&' : '?') + `highlight_src=" + encodeURIComponent(hls_url) + "&resolution=" + resolution + captions_parameter + (tvMode ? "&returnTo=" + encodeURIComponent(returnTo) : "") + "` + content_protect_b + `'>" + highlights[i].headline + "</a><span class='tinytext'> (<a href='" + mp4_url + "'>MP4</a>)</span></li>";
       }
     } else {
       modaltext += "No highlights available for this game.";
@@ -3595,7 +3602,7 @@ function parsehighlightsresponse(responsetext) {
   }
 }
 function showhighlights(gamePk, gameDate) {
-  makeGETRequest("` + http_root + `/highlights?gamePk=" + gamePk + "&gameDate=" + gameDate + "` + content_protect_b + `", parsehighlightsresponse);
+  makeGETRequest("` + http_root + `/highlights?gamePk=" + gamePk + "&gameDate=" + gameDate + "` + content_protect_b + `", function(response) { parsehighlightsresponse(response, gamePk, gameDate); });
   return false
 }
 span.onclick = closeModal;`
@@ -3638,7 +3645,7 @@ span.onclick = closeModal;`
             if (!highlightExists || !hls_url) {
       toast();
       return;
-    } { window.location.href = "` + highlightLink + `?highlight_src=" + encodeURIComponent(hls_url) + "&resolution=" + resolution + captions_parameter + "` + content_protect_b + `"; }
+    } { window.location.href = "` + highlightLink + (tvMode ? '&' : '?') + `highlight_src=" + encodeURIComponent(hls_url) + "&resolution=" + resolution + captions_parameter + (tvMode ? "&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash) : "") + "` + content_protect_b + `"; }
 
 
         }

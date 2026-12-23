@@ -124,7 +124,9 @@
       var playerUrl = new URL(link.href, window.location.href);
       if (playerUrl.origin !== window.location.origin || !/\/embed(?:-videojs)?\.html$/.test(playerUrl.pathname)) return;
       playerUrl.searchParams.set('tv', '1');
-      playerUrl.searchParams.set('returnTo', window.location.pathname + window.location.search + window.location.hash);
+      if (!playerUrl.searchParams.has('returnTo')) {
+        playerUrl.searchParams.set('returnTo', window.location.pathname + window.location.search + window.location.hash);
+      }
       link.href = playerUrl.href;
     } catch (e) {}
   }
@@ -308,6 +310,12 @@
   }
 
   function renderMainMenu() {
+    if (!activeCard) {
+      view = 'grid';
+      window.closeModal();
+      setFocus(visibleTargets(gameSelector)[0]);
+      return;
+    }
     view = 'main';
     var menu = makeMenu(titleForCard(activeCard));
 
@@ -656,13 +664,27 @@
         heading.className = 'tvHighlightHeading';
         heading.textContent = 'Highlights';
         header.appendChild(heading);
-        header.appendChild(makeButton('Back to game choices', 'tvChoiceBack tvHighlightBack', renderMainMenu));
+        header.appendChild(makeButton('Back to stream choices', 'tvChoiceBack tvHighlightBack', renderMainMenu));
         modalContent.insertBefore(header, modalContent.firstChild);
       }
       modal.setAttribute('aria-label', 'Highlights');
       setFocus(modalContent.querySelector('a[href]') || modalContent.querySelector('.tvHighlightBack'));
     });
     observer.observe(modalContent, { childList: true });
+
+    var pageParams = new URLSearchParams(window.location.search);
+    var highlightGamePk = pageParams.get('tvHighlightGamePk');
+    var highlightGameDate = pageParams.get('tvHighlightGameDate');
+    if (highlightGamePk && highlightGameDate && typeof window.showhighlights === 'function') {
+      var gameCards = document.querySelectorAll(gameSelector + '[data-game-pk]');
+      Array.prototype.some.call(gameCards, function (card) {
+        if (card.getAttribute('data-game-pk') !== highlightGamePk) return false;
+        activeCard = card;
+        return true;
+      });
+      view = 'highlights';
+      window.showhighlights(highlightGamePk, highlightGameDate);
+    }
 
     window.onclick = function (event) {
       if (event.target === modal && modal.style.display === 'flex') goBack();

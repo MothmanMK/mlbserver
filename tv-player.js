@@ -221,7 +221,13 @@
       var fallbackPath = window.location.pathname.replace(/\/embed(?:-videojs)?\.html$/, '/');
       var fallback = new URL(fallbackPath + '?tv=1', window.location.origin);
       try {
-        var target = new URL(destination || fallback.href, window.location.href);
+        // Ignore missing or malformed returnTo values such as the literal "undefined".
+        // URL() would otherwise resolve those as same-origin paths like /undefined.
+        if (!destination || destination === 'undefined' || destination === 'null') {
+          window.location.href = fallback.href;
+          return;
+        }
+        var target = new URL(destination, window.location.origin);
         window.location.href = target.origin === window.location.origin ? target.href : fallback.href;
       } catch (error) {
         window.location.href = fallback.href;
@@ -326,6 +332,12 @@
       controls.classList.add('visible');
       clearTimeout(hideTimer);
     });
+    var returnParams = new URLSearchParams(window.location.search);
+    if (returnParams.has('returnTo') && /[?&]tvHighlightGamePk=/.test(returnParams.get('returnTo') || '')) {
+      backButton.textContent = 'Back to highlights';
+      backButton.setAttribute('aria-label', 'Back to highlights');
+      video.addEventListener('ended', returnToGames);
+    }
     controls.addEventListener('focusin', function () {
       showControls();
     });
